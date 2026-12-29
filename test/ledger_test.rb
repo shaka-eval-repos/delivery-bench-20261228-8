@@ -42,12 +42,28 @@ class LedgerTest < Minitest::Test
                  ledger('report', '-', '--format=json', input: "2024-02-29,a,1.00\n2024-02-29,a,-1.00\n")
   end
 
+  def test_single_day_and_open_upper_bound
+    input = "2024-02-29,a,0.01\n2024-03-01,a,0.02\n"
+    assert_equal [0, "a: 0.01\n", ''],
+                 ledger('report', '--since=2024-02-29', '--until=2024-02-29', '-', input:)
+    assert_equal [0, %({"since":"2024-03-01","until":null,"balances":{"a":2}}\n), ''],
+                 ledger('report', '--since=2024-03-01', '--format=json', '-', input:)
+  end
+
+  def test_repetition_does_not_hide_invalid_values
+    assert_equal [2, '', "ledger: invalid calendar date\n"],
+                 ledger('report', '--since=2026-02-29', '--since=2026-03-01', '-')
+    assert_equal [2, '', "ledger: --format must be text or json\n"],
+                 ledger('report', '--format=csv', '--format=json', '-')
+  end
+
   def test_invalid_report_options
     [%w[--since 2026-02-29], %w[--until=2026-1-31], %w[--since=20260101],
      %w[--until=2026-01-01x], %w[--since=2026-02-01 --until=2026-01-31],
      %w[--format=csv], %w[--format], %w[--until], %w[--since]].each do |args|
       status, out, err = ledger('report', '-', *args)
       assert_equal [2, ''], [status, out], args.inspect
+      refute_match(/unknown option/, err)
       assert_match(/\Aledger: .+\n\z/, err)
     end
   end

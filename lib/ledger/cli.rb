@@ -53,32 +53,33 @@ module Ledger
     end
 
     def parse_options
-      options = {}
+      @format = 'text'
       until @arguments.empty?
         argument = @arguments.shift
         name, value = argument.split('=', 2)
         case name
-        when '--account', '--since', '--until', '--format'
-          value ||= @arguments.shift
-          raise Error, "#{name} needs a value" if value.nil? || value.empty?
-
-          options[name] = value
+        when '--account' then @account = option_value(name, value)
+        when '--since' then @since = parse_date(option_value(name, value))
+        when '--until' then @until = parse_date(option_value(name, value))
+        when '--format'
+          @format = option_value(name, value)
+          raise Error, '--format must be text or json' unless %w[text json].include?(@format)
         when /\A--/ then raise Error, "unknown option: #{name}"
         else @files << argument
         end
       end
 
-      @account = options['--account']
-      @format = options.fetch('--format', 'text')
-      raise Error, '--format must be text or json' unless %w[text json].include?(@format)
-
-      @since = parse_date(options['--since'])
-      @until = parse_date(options['--until'])
       raise Error, '--until precedes --since' if @since && @until && @until < @since
     end
 
+    def option_value(name, value)
+      value ||= @arguments.shift
+      raise Error, "#{name} needs a value" if value.nil? || value.empty?
+
+      value
+    end
+
     def parse_date(value)
-      return unless value
       return Date.iso8601(value) if /\A\d{4}-\d{2}-\d{2}\z/.match?(value)
 
       raise Error, 'expected a YYYY-MM-DD date'

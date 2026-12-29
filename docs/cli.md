@@ -27,7 +27,7 @@ ledger report --since 2026-01-01 --until 2026-01-31 --format json transactions.c
 
 - Options may come before, between, or after the files.
 - `--name VALUE` and `--name=VALUE` mean the same thing.
-- When an option is repeated, the last one wins.
+- Every option value must be valid. When an option is repeated, the last one wins.
 - `ledger --help` lists every option, and so does the table above.
 
 ## Input
