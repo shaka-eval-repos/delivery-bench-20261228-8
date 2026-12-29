@@ -5,7 +5,7 @@ Other teams script against `ledger`. Every subcommand and option follows these r
 ## Usage
 
 ```text
-ledger report [--account NAME] FILE...
+ledger report [--account NAME] [--since DATE] [--until DATE] [--format text|json] FILE...
 ```
 
 `FILE` may be `-` for standard input. Balances from several files are added together.
@@ -13,12 +13,21 @@ ledger report [--account NAME] FILE...
 | Option | Effect |
 | --- | --- |
 | `--account NAME` | Report only this account. |
+| `--since DATE` | Include entries on or after DATE. |
+| `--until DATE` | Include entries on or before DATE. |
+| `--format text\|json` | Choose text (default) or JSON. |
+
+To export January balances, run
+
+```sh
+ledger report --since 2026-01-01 --until 2026-01-31 --format json transactions.csv
+```
 
 ## Options
 
 - Options may come before, between, or after the files.
 - `--name VALUE` and `--name=VALUE` mean the same thing.
-- When an option is repeated, the last one wins.
+- Every option value must be valid. When an option is repeated, the last one wins.
 - `ledger --help` lists every option, and so does the table above.
 
 ## Input
@@ -33,6 +42,13 @@ ledger report [--account NAME] FILE...
 - Accounts are sorted by name. An account whose balance is zero is left out.
 - Text shows money with two decimals. Machine-readable formats carry whole cents as integers, never decimals.
 - A machine-readable report is one document followed by a newline, even when no account has a balance.
+
+JSON includes both date bounds. Each omitted bound is null and leaves that side
+of the range open. For example, a report with only an upper bound could return
+
+```json
+{"since":null,"until":"2026-01-31","balances":{"rent":-90000,"sales":120050}}
+```
 
 ## Errors
 
