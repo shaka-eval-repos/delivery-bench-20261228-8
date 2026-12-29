@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require 'stringio'
+require 'tempfile'
 require_relative '../lib/ledger/cli'
 require_relative '../lib/ledger/digest'
 
@@ -20,6 +21,41 @@ class LedgerTest < Minitest::Test
 
   def test_account_filter
     assert_equal [0, "rent: -900.00\n", ''], ledger('report', '-', '--account=rent')
+  end
+
+  def test_monthly_json_combines_files_and_stdin
+    Tempfile.create do |file|
+      file.write("2025-12-31,rent,5.00\n2026-01-01,sales,-0.01\n2026-01-12,fees,0.00\n")
+      file.flush
+      expected = %({"since":"2026-01-01","until":"2026-01-31","balances":{"rent":-90000,"sales":120049}}\n)
+      assert_equal [0, expected, ''], ledger('report', '--since', '2026-01-01', file.path,
+                                            '--until=2026-01-31', '-', '--format', 'json')
+    end
+  end
+
+  def test_open_ranges_and_repeated_options
+    assert_equal [0, "sales: 10.00\n", ''],
+                 ledger('report', '-', '--since=2026-01-01', '--since=2026-02-01', '--format=json', '--format=text')
+    assert_equal [0, %({"since":null,"until":"2026-01-31","balances":{"sales":120050}}\n), ''],
+                 ledger('report', '--account=sales', '-', '--until', '2026-01-31', '--format=json')
+    assert_equal [0, %({"since":null,"until":null,"balances":{}}\n), ''],
+                 ledger('report', '-', '--format=json', input: "2024-02-29,a,1.00\n2024-02-29,a,-1.00\n")
+  end
+
+  def test_invalid_report_options
+    [%w[--since 2026-02-29], %w[--until=2026-1-31], %w[--since=20260101],
+     %w[--until=2026-01-01x], %w[--since=2026-02-01 --until=2026-01-31],
+     %w[--format=csv], %w[--format], %w[--until], %w[--since]].each do |args|
+      status, out, err = ledger('report', '-', *args)
+      assert_equal [2, ''], [status, out], args.inspect
+      assert_match(/\Aledger: .+\n\z/, err)
+    end
+  end
+
+  def test_filtered_lines_are_still_checked
+    assert_equal [2, '', "ledger: -:2: invalid entry\n"],
+                 ledger('report', '--format=json', '--until=2026-01-31', '-',
+                        input: "2026-01-01,a,1.00\n2026-02-01,b,bad\n")
   end
 
   def test_errors
